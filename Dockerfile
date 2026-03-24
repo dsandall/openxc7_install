@@ -107,6 +107,9 @@ RUN git clone --recursive https://github.com/f4pga/prjxray.git /opt/prjxray-src 
           .. && \
     make -j$(nproc) xc7frames2bit xc7patch && \
     cp tools/xc7frames2bit tools/xc7patch /usr/local/bin/ && \
+    cp -r /opt/prjxray-src/prjxray /usr/local/lib/python3.11/dist-packages/prjxray && \
+    cp -r /opt/prjxray-src/utils /usr/local/lib/python3.11/dist-packages/utils && \
+    install -m 0755 /opt/prjxray-src/utils/fasm2frames.py /usr/local/bin/fasm2frames && \
     rm -rf /opt/prjxray-src
 
 # ============================================================
@@ -171,6 +174,7 @@ FROM base AS runtime
 # Runtime boost libraries (needed by bbasm/nextpnr)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-program-options1.74.0 libboost-iostreams1.74.0 \
+    libboost-python1.74.0 libboost-thread1.74.0 libboost-regex1.74.0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy built binaries and libraries
@@ -179,6 +183,9 @@ COPY --from=build-yosys /usr/local/share/yosys/ /usr/local/share/yosys/
 
 COPY --from=build-prjxray /usr/local/bin/xc7frames2bit /usr/local/bin/
 COPY --from=build-prjxray /usr/local/bin/xc7patch /usr/local/bin/
+COPY --from=build-prjxray /usr/local/bin/fasm2frames /usr/local/bin/
+COPY --from=build-prjxray /usr/local/lib/python3.11/dist-packages/prjxray/ /usr/local/lib/python3.11/dist-packages/prjxray/
+COPY --from=build-prjxray /usr/local/lib/python3.11/dist-packages/utils/ /usr/local/lib/python3.11/dist-packages/utils/
 
 COPY --from=build-nextpnr /usr/bin/nextpnr-xilinx /usr/bin/
 COPY --from=build-nextpnr /usr/bin/bbasm /usr/bin/

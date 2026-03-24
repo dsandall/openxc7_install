@@ -4,10 +4,11 @@ BOARD    := basys3
 PROJECT  := counter
 XDC      := $(PROJECT).xdc
 
+# Docker Image Name
 IMAGE    := openxc7-basys3
-CHIPDB   := /opt/chipdb
 
-# Derived
+# Environment Resources (Docker or Local)
+CHIPDB   := /opt/chipdb
 DBPART    = $(shell echo $(PART) | sed -e 's/-[0-9]//g')
 PRJXRAY_DB_DIR ?= /usr/share/xray/database
 
