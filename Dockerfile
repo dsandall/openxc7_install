@@ -159,10 +159,20 @@ RUN git clone --recursive \
 # ============================================================
 FROM base AS build-fasm
 
+# default-jdk-headless runs antlr-4.9.3-complete.jar during C++ parser
+# generation; uuid-dev is required by the antlr4 C++ runtime's pkg-config
+# probe. Without these, fasm's setup.py silently falls back to textX and
+# every fasm import emits a RuntimeWarning + uses the much slower parser
+# (kept in sync with toolchains/openshort/Dockerfile's build-fasm stage).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-jdk-headless uuid-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 ARG FASM_COMMIT=ffafe821bae68637fe46e36bcfd2a01b97cdf6f2
 RUN git clone --depth 100 https://github.com/chipsalliance/fasm.git /opt/fasm-src && \
     cd /opt/fasm-src && \
     git checkout ${FASM_COMMIT} && \
+    git submodule update --init --recursive && \
     pip3 install --no-cache-dir --break-system-packages . && \
     rm -rf /opt/fasm-src
 
