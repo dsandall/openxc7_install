@@ -4,8 +4,8 @@ BOARD    := basys3
 PROJECT  := counter
 XDC      := $(PROJECT).xdc
 
-# Docker Image Name
-IMAGE    := openxc7-basys3
+# Docker Image Name (Debian port; the openxc7-basys3 tag was the pre-port Arch image)
+IMAGE    := openxc7:debian-bookworm
 
 # Environment Resources (Docker or Local)
 CHIPDB   := /opt/chipdb
