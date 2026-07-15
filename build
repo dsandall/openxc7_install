@@ -1,0 +1,31 @@
+#!/bin/sh
+# openxc7 build entry — `shortshift build --toolchain openxc7` execs this in the project dir.
+# Reads the project's shortshift.toml [build] and drives `make openxc7` over the repo's
+# toolchains.mk. openxc7 uses its OWN host yosys + nextpnr-xilinx (OPENXC7_* vars; defaults =
+# `yosys`/`nextpnr-xilinx` on PATH + the openxc7 chipdb/prjxray) — configure those in a
+# config.mk or the environment. All python goes through uv (owner convention).
+set -eu
+
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd -P)   # toolchains/openxc7 -> repo root
+mk="$repo/scripts/toolchains.mk"
+py311="$(uv python find 3.11)"
+
+[ -f shortshift.toml ] || { echo "openxc7: no shortshift.toml in $(pwd)" >&2; exit 2; }
+
+eval "$("$py311" - shortshift.toml <<'PY'
+import sys, tomllib
+b = tomllib.load(open(sys.argv[1], "rb")).get("build", {})
+def sh(name, value):
+    print(f"{name}='" + str(value).replace("'", "'\\''") + "'")
+sh("SOURCES", " ".join(b.get("sources", [])))
+sh("TOP", b.get("top", ""))
+sh("XDC", b.get("xdc", ""))
+sh("PART", b.get("part", ""))
+PY
+)"
+
+# openxc7's native recipe is gated on SHORTSHIFT_DISTRIBUTION_BACKEND (openxc7.mk).
+set -- SHORTSHIFT_DISTRIBUTION_BACKEND=source SHORTSHIFT_PYTHON_BIN="$py311" \
+    DESIGN_SOURCES="$SOURCES" TOP="$TOP" XDC="$XDC"
+[ -n "$PART" ] && set -- "$@" PART="$PART"
+exec make -f "$mk" openxc7 "$@"
