@@ -1,5 +1,4 @@
 name = "openxc7"
-flavor = "link"
 version = "0.0.0"
 
 # [entry] removed (shortshift M2, docs/196): the launcher arbitrates builds itself —
