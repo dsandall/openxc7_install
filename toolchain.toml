@@ -2,5 +2,6 @@ name = "openxc7"
 flavor = "link"
 version = "0.0.0"
 
-[entry]
-build = "build"
+# [entry] removed (shortshift M2, docs/196): the launcher arbitrates builds itself —
+# it reads the project's shortshift.toml [design] and composes the make invocation.
+# The old `build` script (same job, shell) remains for reference only.
