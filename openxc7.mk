@@ -31,7 +31,7 @@ clean:
 	rm -rf $(BUILD)
 endif
 
-OPENXC7_DIR   ?= $(SHORTSHIFT_ROOT)/toolchains/openxc7
+OPENXC7_DIR   ?= $(SHORTSHIFT_ROOT)/modules/openxc7
 OPENXC7_IMAGE ?= openxc7:debian-bookworm
 OPENXC7_DOCKER_USER ?= $(shell id -u):$(shell id -g)
 OPENXC7_YOSYS_BIN ?= yosys
