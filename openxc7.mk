@@ -33,14 +33,13 @@ endif
 
 OPENXC7_DIR   ?= $(SHORTSHIFT_ROOT)/toolchains/openxc7
 OPENXC7_IMAGE ?= openxc7:debian-bookworm
+OPENXC7_DOCKER_USER ?= $(shell id -u):$(shell id -g)
 OPENXC7_YOSYS_BIN ?= yosys
 OPENXC7_YOSYS_DATDIR ?=
 OPENXC7_NEXTPNR_BIN ?= nextpnr-xilinx
 OPENXC7_CHIPDB ?= /opt/chipdb
-# Host-side chipdb cache for the docker flow (the image bakes only 35t; docs/176 compiles
-# 50t everywhere). Manager state, deliberately OUT of the toolchain's tree — generated
-# once via the image's bbaexport/bbasm (the guard below prints the command).
-OPENXC7_CHIPDB_HOST ?= $(SHORTSHIFT_ROOT)/.shortshift/manager/openxc7/chipdb
+# Optional host chipdb dir mounted over the image's /opt/chipdb (the image bakes 35t + 50t).
+OPENXC7_CHIPDB_HOST ?=
 OPENXC7_PRJXRAY_DB ?= /usr/share/nextpnr-xilinx/external/prjxray-db
 OPENXC7_FASM2FRAMES_BIN ?= fasm2frames
 OPENXC7_FRAMES2BIT_BIN ?= xc7frames2bit
@@ -74,38 +73,34 @@ openxc7:
 	@exit 2
 endif
 
+# The image bakes both chipdbs. OPENXC7_CHIPDB_HOST, when set, mounts a host chipdb dir
+# over /opt/chipdb instead. OPENXC7_MOUNT_ROOT is mounted at its own absolute path, so
+# host and container paths agree; it must contain the project and every source it names
+# (the launcher passes the common ancestor; the default is the project's parent, which
+# covers sibling-example sources like ../riscv-otter/*.sv).
+OPENXC7_MOUNT_ROOT ?= $(abspath $(CURDIR)/..)
 openxc7-docker: $(EXTRA_DEPS) | $(BUILD)/openxc7
 	@date +%s > $(BUILD)/openxc7/.start_time
-	@# The image bakes only the 35t chipdb; the repo compiles 50t everywhere (docs/176).
-	@# The host chipdb dir (generated once via the image's bbaexport/bbasm into
-	@# toolchains/openxc7/build/chipdb — 50t + the extracted 35t) mounts OVER /opt/chipdb.
-	@test -f $(OPENXC7_CHIPDB_HOST)/$(subst -1,,$(PART)).bin || { \
-	  echo "openxc7-docker: no $(OPENXC7_CHIPDB_HOST)/$(subst -1,,$(PART)).bin — generate it:"; \
-	  echo "  docker run --rm --entrypoint /bin/sh -v $(OPENXC7_CHIPDB_HOST):/out $(OPENXC7_IMAGE) \\"; \
-	  echo "    -c 'python3 /usr/share/nextpnr-xilinx/python/bbaexport.py --device $(PART) --bba /tmp/x.bba && bbasm -l /tmp/x.bba /out/$(subst -1,,$(PART)).bin'"; \
-	  exit 2; }
-	@# Mount the repo root (not just the example dir) so designs whose sources live
-	@# in sibling example dirs (e.g. riscv-otter-soc -> ../riscv-otter/*.sv) resolve;
-	@# the workdir stays at this example's path so relative DESIGN_SOURCES are unchanged.
 	docker run --rm --entrypoint /bin/sh \
-	  -v $(SHORTSHIFT_ROOT):/repo -w /repo/$(patsubst $(SHORTSHIFT_ROOT)/%,%,$(CURDIR)) \
-	  -v $(BUILD)/openxc7:/repo/$(patsubst $(SHORTSHIFT_ROOT)/%,%,$(CURDIR))/build/openxc7 \
-	  -v $(OPENXC7_CHIPDB_HOST):/opt/chipdb \
+	  $(if $(OPENXC7_DOCKER_USER),-u $(OPENXC7_DOCKER_USER)) -e HOME=/tmp \
+	  -v $(OPENXC7_MOUNT_ROOT):$(OPENXC7_MOUNT_ROOT) -w $(CURDIR) \
+	  $(if $(filter-out $(OPENXC7_MOUNT_ROOT)/%,$(BUILD)/),-v $(BUILD):$(BUILD)) \
+	  $(if $(OPENXC7_CHIPDB_HOST),-v $(OPENXC7_CHIPDB_HOST):/opt/chipdb) \
 	  $(OPENXC7_IMAGE) \
 	  -c '\
 	    yosys -p "synth_xilinx -flatten -family xc7 $(YOSYS_EXTRA_FLAGS) -top $(TOP)" $(DESIGN_SOURCES) \
-	           -l build/openxc7/yosys.log \
-	           -o build/openxc7/$(TOP).json && \
+	           -l $(BUILD)/openxc7/yosys.log \
+	           -o $(BUILD)/openxc7/$(TOP).json && \
 	    nextpnr-xilinx --chipdb /opt/chipdb/$(subst -1,,$(PART)).bin \
-	           --xdc $(XDC) --json build/openxc7/$(TOP).json \
-	           --write build/openxc7/$(TOP)_routed.json \
-	           --fasm build/openxc7/$(TOP).fasm \
-	           --log build/openxc7/nextpnr.log && \
+	           --xdc $(XDC) --json $(BUILD)/openxc7/$(TOP).json \
+	           --write $(BUILD)/openxc7/$(TOP)_routed.json \
+	           --fasm $(BUILD)/openxc7/$(TOP).fasm \
+	           --log $(BUILD)/openxc7/nextpnr.log && \
 	    fasm2frames --part $(PART) --db-root /usr/share/nextpnr-xilinx/external/prjxray-db/artix7 \
-	           build/openxc7/$(TOP).fasm > build/openxc7/$(TOP).frames && \
+	           $(BUILD)/openxc7/$(TOP).fasm > $(BUILD)/openxc7/$(TOP).frames && \
 	    xc7frames2bit --part-file /usr/share/nextpnr-xilinx/external/prjxray-db/artix7/$(PART)/part.yaml \
-	           --part-name $(PART) --frm-file build/openxc7/$(TOP).frames \
-	           --output-file build/openxc7/$(TOP).bit'
+	           --part-name $(PART) --frm-file $(BUILD)/openxc7/$(TOP).frames \
+	           --output-file $(BUILD)/openxc7/$(TOP).bit'
 	@python3 -c "import time; print(round(time.time()-float(open('$(BUILD)/openxc7/.start_time').read()),1))" \
 	    > $(BUILD)/openxc7/runtime.txt
 
