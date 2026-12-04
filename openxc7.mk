@@ -38,8 +38,16 @@ OPENXC7_YOSYS_BIN ?= yosys
 OPENXC7_YOSYS_DATDIR ?=
 OPENXC7_NEXTPNR_BIN ?= nextpnr-xilinx
 OPENXC7_CHIPDB ?= /opt/chipdb
-# Optional host chipdb dir mounted over the image's /opt/chipdb (the image bakes 35t + 50t).
+# Optional host chipdb dir mounted over the image's /opt/chipdb (the image bakes 35t + 50t;
+# other devices come as chipdb packages, which the launcher unpacks and mounts here).
 OPENXC7_CHIPDB_HOST ?=
+# The device (part without speed grade) names the chipdb; the family names the prjxray-db dir.
+OPENXC7_DEVICE ?= $(firstword $(subst -, ,$(PART)))
+OPENXC7_FAMILY ?= $(if $(filter xc7k%,$(PART)),kintex7,$(if $(filter xc7z%,$(PART)),zynq7,$(if $(filter xc7s%,$(PART)),spartan7,artix7)))
+# Optional host command run on the finished bitstream (`<cmd> <file.bit>`, in place). The
+# launcher passes `shortshift bitfix --part <part>`: part-specific fixes the open flow
+# misses (the XC7K480T startup bit), a no-op for parts that need none.
+OPENXC7_BIT_FIXUP ?=
 OPENXC7_PRJXRAY_DB ?= /usr/share/nextpnr-xilinx/external/prjxray-db
 OPENXC7_FASM2FRAMES_BIN ?= fasm2frames
 OPENXC7_FRAMES2BIT_BIN ?= xc7frames2bit
@@ -53,18 +61,19 @@ openxc7: $(EXTRA_DEPS) | $(BUILD)/openxc7
 	  -p "synth_xilinx -flatten -family xc7 $(YOSYS_EXTRA_FLAGS) -top $(TOP)" \
 	  $(DESIGN_SOURCES) -l build/openxc7/yosys.log -o build/openxc7/$(TOP).json
 	$(if $(SHORTSHIFT_PYTHONHOME),PYTHONHOME=$(SHORTSHIFT_PYTHONHOME)) $(OPENXC7_NEXTPNR_BIN) \
-	  --chipdb $(OPENXC7_CHIPDB)/$(subst -1,,$(PART)).bin \
+	  --chipdb $(OPENXC7_CHIPDB)/$(OPENXC7_DEVICE).bin \
 	  --xdc $(XDC) --json build/openxc7/$(TOP).json \
 	  --write build/openxc7/$(TOP)_routed.json \
 	  --fasm build/openxc7/$(TOP).fasm \
 	  --log build/openxc7/nextpnr.log
 	$(SHORTSHIFT_PYTHON_BIN) $(OPENXC7_FASM2FRAMES_BIN) \
-	  --part $(PART) --db-root $(OPENXC7_PRJXRAY_DB)/artix7 \
+	  --part $(PART) --db-root $(OPENXC7_PRJXRAY_DB)/$(OPENXC7_FAMILY) \
 	  build/openxc7/$(TOP).fasm > build/openxc7/$(TOP).frames
 	$(OPENXC7_FRAMES2BIT_BIN) \
-	  --part-file $(OPENXC7_PRJXRAY_DB)/artix7/$(PART)/part.yaml \
+	  --part-file $(OPENXC7_PRJXRAY_DB)/$(OPENXC7_FAMILY)/$(PART)/part.yaml \
 	  --part-name $(PART) --frm-file build/openxc7/$(TOP).frames \
 	  --output-file build/openxc7/$(TOP).bit
+	$(if $(OPENXC7_BIT_FIXUP),$(OPENXC7_BIT_FIXUP) build/openxc7/$(TOP).bit)
 	@$(SHORTSHIFT_PYTHON_BIN) -c "import time; print(round(time.time()-float(open('$(BUILD)/openxc7/.start_time').read()),1))" \
 	    > $(BUILD)/openxc7/runtime.txt
 else
@@ -91,16 +100,17 @@ openxc7-docker: $(EXTRA_DEPS) | $(BUILD)/openxc7
 	    yosys -p "synth_xilinx -flatten -family xc7 $(YOSYS_EXTRA_FLAGS) -top $(TOP)" $(DESIGN_SOURCES) \
 	           -l $(BUILD)/openxc7/yosys.log \
 	           -o $(BUILD)/openxc7/$(TOP).json && \
-	    nextpnr-xilinx --chipdb /opt/chipdb/$(subst -1,,$(PART)).bin \
+	    nextpnr-xilinx --chipdb /opt/chipdb/$(OPENXC7_DEVICE).bin \
 	           --xdc $(XDC) --json $(BUILD)/openxc7/$(TOP).json \
 	           --write $(BUILD)/openxc7/$(TOP)_routed.json \
 	           --fasm $(BUILD)/openxc7/$(TOP).fasm \
 	           --log $(BUILD)/openxc7/nextpnr.log && \
-	    fasm2frames --part $(PART) --db-root /usr/share/nextpnr-xilinx/external/prjxray-db/artix7 \
+	    fasm2frames --part $(PART) --db-root /usr/share/nextpnr-xilinx/external/prjxray-db/$(OPENXC7_FAMILY) \
 	           $(BUILD)/openxc7/$(TOP).fasm > $(BUILD)/openxc7/$(TOP).frames && \
-	    xc7frames2bit --part-file /usr/share/nextpnr-xilinx/external/prjxray-db/artix7/$(PART)/part.yaml \
+	    xc7frames2bit --part-file /usr/share/nextpnr-xilinx/external/prjxray-db/$(OPENXC7_FAMILY)/$(PART)/part.yaml \
 	           --part-name $(PART) --frm-file $(BUILD)/openxc7/$(TOP).frames \
 	           --output-file $(BUILD)/openxc7/$(TOP).bit'
+	$(if $(OPENXC7_BIT_FIXUP),$(OPENXC7_BIT_FIXUP) $(BUILD)/openxc7/$(TOP).bit)
 	@python3 -c "import time; print(round(time.time()-float(open('$(BUILD)/openxc7/.start_time').read()),1))" \
 	    > $(BUILD)/openxc7/runtime.txt
 
