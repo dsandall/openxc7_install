@@ -38,8 +38,8 @@ OPENXC7_YOSYS_BIN ?= yosys
 OPENXC7_YOSYS_DATDIR ?=
 OPENXC7_NEXTPNR_BIN ?= nextpnr-xilinx
 OPENXC7_CHIPDB ?= /opt/chipdb
-# Optional host chipdb dir mounted over the image's /opt/chipdb (the image bakes 35t + 50t;
-# other devices come as chipdb packages, which the launcher unpacks and mounts here).
+# Host chipdb dir mounted over /opt/chipdb (the images carry no chipdb;
+# the launcher passes its chipdb packages dir).
 OPENXC7_CHIPDB_HOST ?=
 # The device (part without speed grade) names the chipdb; the family names the prjxray-db dir.
 OPENXC7_DEVICE ?= $(firstword $(subst -, ,$(PART)))
@@ -82,8 +82,8 @@ openxc7:
 	@exit 2
 endif
 
-# The image bakes both chipdbs. OPENXC7_CHIPDB_HOST, when set, mounts a host chipdb dir
-# over /opt/chipdb instead. OPENXC7_MOUNT_ROOT is mounted at its own absolute path, so
+# The image carries no chipdb: OPENXC7_CHIPDB_HOST mounts the host chipdb dir
+# at /opt/chipdb. OPENXC7_MOUNT_ROOT is mounted at its own absolute path, so
 # host and container paths agree; it must contain the project and every source it names
 # (the launcher passes the common ancestor; the default is the project's parent, which
 # covers sibling-example sources like ../riscv-otter/*.sv).

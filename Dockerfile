@@ -5,11 +5,11 @@
 #     yosys             git tag v0.56 (9c447ad9d)
 #     nextpnr-xilinx    openXC7 upstream commit f681eb3aa519f6ed41670dd8a4b39f87e9fb5498
 #     eigen             tag 3.4.0
-#     prjxray, python-fasm, prjxray-db, chipdbs (35t + 50t), make, iverilog, openFPGALoader
+#     prjxray, python-fasm, prjxray-db, make, iverilog, openFPGALoader
 #                       from shortshift-base (ARG BASE; shortshift's images/base/Dockerfile)
 #
 # Key paths:
-#   Chipdb:     /opt/chipdb/xc7a{35,50}tcpg236.bin
+#   Chipdb:     none; shortshift mounts its chipdb packages at /opt/chipdb
 #   prjxray-db: /usr/share/nextpnr-xilinx/external/prjxray-db/artix7/
 #
 # Build (from this directory):
@@ -18,7 +18,7 @@
 # Earlier versions built on debian:bookworm and carried their own prjxray tools and a
 # 35t-only chipdb; moving onto the shared base drops those copies.
 
-ARG BASE=ghcr.io/dsandall/shortshift-base:1
+ARG BASE=ghcr.io/dsandall/shortshift-base:2
 
 FROM debian:trixie-slim AS build
 ENV DEBIAN_FRONTEND=noninteractive
