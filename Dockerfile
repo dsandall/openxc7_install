@@ -12,7 +12,8 @@
 #                       + himbaechel/hb-patches/mkpatch_hb_k480t.py (FASM writer: SSTL internal
 #                       VREF, LVDS_25 in a 1.5 V HR bank, IBUF_LOW_PWR on HR inputs)
 #     prjxray-db        openXC7/prjxray-db 6ce4c9ce (the db the chipdbs are generated from;
-#                       fasm2frames/xc7frames2bit use it too)
+#                       fasm2frames/xc7frames2bit use it too); the image keeps artix7 + kintex7,
+#                       the families shortshift supports (the build stage uses the whole tree)
 #     every vendored file is checked against himbaechel/SHA256SUMS
 #     prjxray tools, python-fasm, make, iverilog, openFPGALoader
 #                       from shortshift-base (ARG BASE; shortshift's images/base/Dockerfile)
@@ -30,10 +31,10 @@
 #   pins:        /usr/share/himbaechel/PINS, integration.lock, CHIPDB_FAMILY
 #
 # Build (from this directory):
-#   docker build --build-arg BASE=shortshift-base:2 -t openxc7:himbaechel .
+#   docker build --build-arg BASE=shortshift-base:3 -t openxc7:himbaechel .
 # The legacy nextpnr-xilinx image stays buildable from Dockerfile.legacy.
 
-ARG BASE=ghcr.io/dsandall/shortshift-base:2
+ARG BASE=ghcr.io/dsandall/shortshift-base:3
 
 FROM debian:trixie-slim AS build
 ENV DEBIAN_FRONTEND=noninteractive
@@ -64,6 +65,11 @@ RUN git init -q /opt/prjxray-db && cd /opt/prjxray-db && \
     git remote add origin https://github.com/openXC7/prjxray-db && \
     git fetch -q --depth 1 origin ${PRJXRAY_DB_COMMIT} && git checkout -q FETCH_HEAD && \
     test "$(git rev-parse HEAD)" = "${PRJXRAY_DB_COMMIT}" && rm -rf .git
+
+# The runtime copy: artix7 + kintex7 only (spartan7/virtex7/zynq7 were ~480 MB nothing read).
+FROM build-prjxray-db AS prjxray-db-runtime
+RUN cd /opt/prjxray-db && rm -rf .github spartan7 virtex7 zynq7 && \
+    test -d artix7/xc7a50t && test -d kintex7/xc7k480t
 
 # ── nextpnr himbaechel from integration.lock ──
 FROM build AS build-nextpnr
@@ -117,7 +123,7 @@ COPY --from=build-yosys /usr/local/bin/yosys* /usr/local/bin/
 COPY --from=build-yosys /usr/local/share/yosys/ /usr/local/share/yosys/
 COPY --from=build-nextpnr /out/bin/ /usr/local/bin/
 COPY --from=build-nextpnr /out/share/ /usr/share/himbaechel/
-COPY --from=build-prjxray-db /opt/prjxray-db /usr/share/himbaechel/prjxray-db
+COPY --from=prjxray-db-runtime /opt/prjxray-db /usr/share/himbaechel/prjxray-db
 ENV OPENXC7_IMAGE=1 OPENXC7_ENGINE=himbaechel
 RUN yosys -V && nextpnr-himbaechel --version && cat /usr/share/himbaechel/PINS
 WORKDIR /work

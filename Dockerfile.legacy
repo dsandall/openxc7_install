@@ -21,7 +21,7 @@
 # Earlier versions built on debian:bookworm and carried their own prjxray tools and a
 # 35t-only chipdb; moving onto the shared base drops those copies.
 
-ARG BASE=ghcr.io/dsandall/shortshift-base:2
+ARG BASE=ghcr.io/dsandall/shortshift-base:3
 
 FROM debian:trixie-slim AS build
 ENV DEBIAN_FRONTEND=noninteractive
