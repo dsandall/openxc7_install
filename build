@@ -3,7 +3,7 @@
 # Reads the project's shortshift.toml [build] and drives `make openxc7` over the repo's
 # toolchains.mk. openxc7 uses its OWN host yosys + nextpnr-xilinx (OPENXC7_* vars; defaults =
 # `yosys`/`nextpnr-xilinx` on PATH + the openxc7 chipdb/prjxray) — configure those in a
-# config.mk or the environment. All python goes through uv (owner convention).
+# config.mk or the environment. All Python goes through uv.
 set -eu
 
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd -P)   # toolchains/openxc7 -> repo root
